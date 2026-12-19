@@ -8,6 +8,8 @@ npm install
 npm start            # 默认 http://127.0.0.1:3000
 ```
 
+> 需要 Node.js >= 12（推荐 18+）。如果终端注入了 `NODE_OPTIONS` 且使用 Node 12 启动报语法错误，可用 `NODE_OPTIONS= npm start` 清除预加载项。
+
 可选环境变量：
 
 | 变量 | 默认值 | 说明 |

@@ -49,7 +49,7 @@ function createRouter(defaultOrigin) {
       }
     );
 
-    upstream.setTimeout(900_000, () => upstream.destroy(new Error("upstream timeout")));
+    upstream.setTimeout(900000, () => upstream.destroy(new Error("upstream timeout")));
     upstream.on("error", (err) => {
       if (res.headersSent) { res.destroy(); return; }
       res.status(502).json({ ok: false, message: `后端服务不可用：${err.message}` });
