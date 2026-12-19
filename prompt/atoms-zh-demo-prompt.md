@@ -2,7 +2,6 @@
 
 > 参考站点：https://atoms.dev/zh
 > 定位：AI 网站 / 应用 / 视频 / 3D 生成平台（vibe coding）营销首页
-> 参考截图：首屏 Hero、`为什么大家信任 Atoms?` Bento 信任区
 
 ---
 
