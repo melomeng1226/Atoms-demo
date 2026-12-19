@@ -12,6 +12,7 @@ web/                      # 站点全部代码
 │   ├── app.js / styles.css
 │   └── adp-chat/          # ADP 对话客户端与 UI 资源
 ├── frontend-node/         # Node.js 版前端（Express + EJS），用法见其 README
+├── atoms-go-backend/      # Go 后端（模板 CRUD 表 t_prompt + WS 对话代理 ADP），见 docs/TECH_DESIGN.md
 ├── functions/             # 后端（FastAPI 云函数）
 │   ├── atoms/             # /api/atoms：模板、生成、草稿
 │   ├── chat/              # /api/chat：对话 SSE（/agent/chat 为新标签页对话入口）
