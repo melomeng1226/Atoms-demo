@@ -1,0 +1,18 @@
+{
+  "name": "atoms-frontend-node",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Atoms 智能体定制平台 · Node.js (Express + EJS) 前端服务",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "ejs": "^3.1.10"
+  }
+}

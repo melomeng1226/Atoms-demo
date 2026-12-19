@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Atoms · 一句话，构建你的智能体</title>
+  <meta name="description" content="Atoms 智能体定制平台：输入一句提示词或选一个模板，生成可直接使用的智能体配置。">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+
+
+<!-- ============================================================ 顶部导航 -->
+<header class="nav" id="nav">
+  <div class="nav-inner">
+    <a class="logo" href="#top" aria-label="Atoms 首页">
+      <svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="16" cy="16" r="3.2" fill="#0A0B14"/>
+        <ellipse cx="16" cy="16" rx="13" ry="5.6" fill="none" stroke="#2F5BFF" stroke-width="2"/>
+        <ellipse cx="16" cy="16" rx="13" ry="5.6" fill="none" stroke="#0A0B14" stroke-width="2" transform="rotate(60 16 16)"/>
+        <ellipse cx="16" cy="16" rx="13" ry="5.6" fill="none" stroke="#FF4FA3" stroke-width="2" transform="rotate(120 16 16)"/>
+      </svg>
+      <span class="logo-text">Atoms</span>
+    </a>
+
+    <nav class="nav-links" id="navLinks" aria-label="主导航">
+      <a href="#templates">模板</a>
+      <div class="nav-item has-menu">
+        <button type="button" class="nav-menu-btn" aria-expanded="false" aria-controls="menuProduct">产品 <span class="caret">▾</span></button>
+        <div class="dropdown" id="menuProduct" role="menu">
+          <div class="dd-col">
+            <span class="dd-label">能力</span>
+            <a href="#workshop" role="menuitem">模型</a>
+            <a href="#workshop" role="menuitem">工具</a>
+            <a href="#workshop" role="menuitem">AI Agents</a>
+          </div>
+          <div class="dd-col">
+            <span class="dd-label">发布与连接</span>
+            <a href="#workshop" role="menuitem">正在发布</a>
+            <a href="#workshop" role="menuitem">集成</a>
+            <a href="#workshop" role="menuitem">Atoms Router</a>
+          </div>
+        </div>
+      </div>
+      <a href="#trust">解决方案</a>
+      <a href="#showcase">提示词</a>
+      <a href="#drafts">资源</a>
+      <a href="#workshop" class="nav-price">定价 <span class="badge">40% 折扣</span></a>
+    </nav>
+
+    <div class="nav-actions">
+      <button type="button" class="nav-burger" id="navBurger" aria-label="打开菜单" aria-expanded="false"><span></span><span></span><span></span></button>
+    </div>
+  </div>
+</header>
+
+<!-- ============================================================ 1. Hero 首屏 -->
+<section class="hero" id="top">
+  <div class="hero-stars" id="heroStars" aria-hidden="true"></div>
+  <div class="hero-glow" aria-hidden="true"></div>
+
+  <!-- 倾斜浮层卡片 -->
+  <div class="hero-cards" aria-hidden="true">
+    <div class="float-card fc-1">
+      <div class="fc-body fc-city">
+        <div class="fc-sun"></div>
+        <div class="fc-skyline"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <span class="fc-tag">城市街景 · 3D 场景</span>
+    </div>
+    <div class="float-card fc-2">
+      <div class="fc-body fc-dash">
+        <div class="fc-dash-head"><i></i><span>Revenue</span><b>+18.4%</b></div>
+        <div class="fc-dash-bars"><i style="height:38%"></i><i style="height:62%"></i><i style="height:48%"></i><i style="height:80%"></i><i style="height:66%"></i><i style="height:92%"></i></div>
+      </div>
+      <span class="fc-tag">内部仪表板</span>
+    </div>
+    <div class="float-card fc-3">
+      <div class="fc-body fc-page">
+        <div class="fp-line w70"></div><div class="fp-line w90"></div><div class="fp-line w55"></div>
+        <div class="fp-blocks"><i></i><i></i><i></i></div>
+      </div>
+      <span class="fc-tag">品牌落地页</span>
+    </div>
+    <div class="float-card fc-4">
+      <div class="fc-body fc-video">
+        <span class="fc-play">▶</span>
+        <div class="fc-progress"><i></i></div>
+      </div>
+      <span class="fc-tag">短视频</span>
+    </div>
+  </div>
+
+  <div class="hero-content">
+    <span class="promo-pill">最高优惠 40% ✦</span>
+    <h1 class="hero-title">一句话，构建你的 <em>专属智能体</em></h1>
+    <p class="hero-sub">输入你想让它做的事，或挑一个现成模板——Atoms 把它拆成角色、流程、能力和约束，生成一份可直接使用的智能体配置。</p>
+
+    <form class="hero-composer" id="heroComposer" autocomplete="off">
+      <textarea id="heroInput" rows="3" maxlength="2000" placeholder="构建一个电商售后客服，能查订单物流、处理退换货，遇到投诉先安抚情绪..." aria-label="输入提示词"></textarea>
+      <div class="composer-foot">
+        <button type="button" class="plus-btn" id="heroPlus" aria-label="添加提示词灵感">+</button>
+        <div class="hero-chips" id="heroChips">
+          <span class="hero-chip-label">试试</span>
+          <button type="button" class="hero-chip">电商售后客服</button>
+          <button type="button" class="hero-chip">学习教练</button>
+          <button type="button" class="hero-chip">旅行规划师</button>
+          <button type="button" class="hero-chip">内容创作</button>
+        </div>
+        <button type="submit" class="btn btn-primary hero-start" id="heroStart">开始 <span aria-hidden="true">→</span></button>
+      </div>
+    </form>
+    <p class="hero-hint">不用写代码 · 选模板或直接用一句描述 · 生成结果可保存、可回改</p>
+  </div>
+
+  <!-- 白色大弧线 -->
+  <div class="hero-curve" aria-hidden="true"></div>
+</section>
+
+<!-- ============================================================ 2. 搭建工坊 -->
+<section class="section workshop" id="workshop">
+  <div class="container">
+    <div class="section-head">
+      <span class="overline">WORKSHOP · 搭建工坊</span>
+      <h2>把你的想法，拆成一颗粒子</h2>
+      <p>选模板作起点（可选），写下提示词，再微调角色、风格、能力与约束。右侧预览会随着你的输入成形。</p>
+    </div>
+
+    <div class="workshop-grid">
+      <!-- 左：表单 -->
+      <div class="form-panel">
+        <div class="field">
+          <div class="field-label"><label for="templatePickerLabel">从模板开始</label><span class="hint">不选则按提示词自动判断场景</span></div>
+          <div class="template-picker" id="templatePicker" role="radiogroup" aria-labelledby="templatePickerLabel">
+            <p class="loading-line">正在载入模板…</p>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label"><label for="promptInput">你的提示词</label><span class="hint">说说这个智能体要帮谁、解决什么</span></div>
+          <textarea id="promptInput" rows="4" maxlength="2000" placeholder="例如：帮我做一个高中物理学习教练，先问学生卡在哪一步，每次只给一个提示，不直接告诉答案。"></textarea>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="nameInput">智能体名字</label>
+            <input id="nameInput" type="text" maxlength="40" placeholder="例如：小满（留空用默认）">
+          </div>
+          <div class="field">
+            <label for="toneSelect">说话风格</label>
+            <select id="toneSelect">
+              <option value="">跟随模板 / 自动</option>
+              <option value="温和礼貌">温和礼貌</option>
+              <option value="耐心鼓励">耐心鼓励</option>
+              <option value="热情专业">热情专业</option>
+              <option value="轻快有感染力">轻快有感染力</option>
+              <option value="严谨简洁">严谨简洁</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label"><label for="skillInput">要具备的能力</label><span class="hint">回车添加，或用顿号分隔</span></div>
+          <input id="skillInput" type="text" placeholder="例如：订单查询、物流追踪、退换货政策">
+          <div class="taglist" id="skillList"></div>
+        </div>
+
+        <div class="field">
+          <div class="field-label"><label for="ruleInput">硬性约束</label><span class="hint">智能体绝对不能做的事</span></div>
+          <input id="ruleInput" type="text" placeholder="例如：不编造政策、不泄露他人信息">
+          <div class="taglist warn" id="ruleList"></div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="openingInput">开场白</label>
+            <input id="openingInput" type="text" maxlength="120" placeholder="留空自动生成">
+          </div>
+          <div class="field">
+            <label for="fallbackInput">兜底策略</label>
+            <input id="fallbackInput" type="text" maxlength="120" placeholder="遇到不会的问题怎么办">
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn btn-primary" id="generateBtn">
+            <span class="btn-label">生成智能体</span>
+            <span class="btn-spinner" hidden></span>
+          </button>
+          <button type="button" class="btn btn-soft" id="fillBtn">用模板预填</button>
+          <button type="button" class="btn btn-text" id="resetBtn">清空</button>
+        </div>
+        <p class="form-msg" id="formMsg" role="status"></p>
+      </div>
+
+      <!-- 右：预览 -->
+      <div class="preview-panel" id="previewPanel">
+        <div class="empty-state" id="emptyState">
+          <div class="empty-atom" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <h3>智能体还没有成形</h3>
+          <p>在左边写下你想让它做的事，点击「生成智能体」。这里会实时预览它的角色、流程、能力和约束。</p>
+        </div>
+
+        <div class="agent-result" id="agentResult" hidden>
+          <div class="agent-head">
+            <div>
+              <p class="agent-tag" id="resTag">通用助手</p>
+              <h3 id="resName">我的智能体</h3>
+              <p class="agent-summary" id="resSummary"></p>
+            </div>
+            <div class="agent-tone"><span class="tone-label">风格</span><span id="resTone">—</span></div>
+          </div>
+
+          <div class="result-section">
+            <h4>工作流程</h4>
+            <ol class="step-list" id="resSteps"></ol>
+          </div>
+
+          <div class="result-cols">
+            <div class="result-section">
+              <h4>核心能力</h4>
+              <div class="pill-list" id="resSkills"></div>
+            </div>
+            <div class="result-section">
+              <h4>硬性约束</h4>
+              <div class="pill-list warn" id="resRules"></div>
+            </div>
+          </div>
+
+          <div class="result-section">
+            <h4>开场白</h4>
+            <blockquote class="opening" id="resOpening"></blockquote>
+          </div>
+
+          <div class="result-section">
+            <div class="section-bar">
+              <h4>系统提示词</h4>
+              <button type="button" class="copy-btn" id="copyPromptBtn">复制</button>
+            </div>
+            <pre class="sys-prompt" id="resPrompt"></pre>
+          </div>
+
+          <div class="result-section">
+            <div class="section-bar">
+              <h4>Atoms 助手回复（来自应用 2061341508430894016）</h4>
+              <span class="ai-state" id="aiState"></span>
+            </div>
+            <div class="ai-reply" id="aiReply" aria-live="polite"></div>
+          </div>
+
+          <div class="result-actions">
+            <a class="btn btn-primary" id="openChatLinkBtn" href="/chat" target="_blank" rel="noopener">与智能体对话（新标签页）→</a>
+            <button type="button" class="btn btn-soft" id="saveBtn">保存到我的草稿</button>
+            <button type="button" class="btn btn-ghost" id="copyAllBtn">复制完整配置</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 3. 能力展示 -->
+<section class="section capability" id="capability">
+  <div class="container">
+    <div class="section-head">
+      <span class="overline">CAPABILITIES · 能力</span>
+      <h2>Atoms 能构建什么？</h2>
+      <p>从客服、教练到规划师与内容官，一切都可以用一个模板加一句话生成。</p>
+    </div>
+
+    <div class="cap-grid">
+      <!-- 卡 1：品牌落地页 -->
+      <article class="cap-card cap-brand">
+        <div class="cap-visual">
+          <div class="cv-nav"><span class="cv-logo">Atoms</span><span class="cv-links"><i></i><i></i><i></i></span><span class="cv-cta">开始</span></div>
+          <div class="cv-headline">把想法<br>拆成<em>原子</em></div>
+          <div class="cv-sub">一句话生成网站、应用与智能体</div>
+          <div class="cv-meta"><span>品牌落地页</span><span>3 步搭建</span></div>
+        </div>
+        <div class="cap-foot"><h3>客服与品牌助手</h3><p>把售后政策、话术和流程交给它，用户一开口就有合适的回应。</p><button type="button" class="btn btn-primary btn-sm js-try" data-tpl="customer-service">创作同款</button></div>
+      </article>
+
+      <!-- 卡 2：电商页 -->
+      <article class="cap-card cap-shop">
+        <div class="cap-visual">
+          <div class="shop-top"><span class="shop-logo">FAIRE</span><span class="shop-search"></span><span class="shop-cart">🛒 3</span></div>
+          <div class="shop-hero"><div class="shop-hero-text"><b>新品上架</b><span>把每一次上新都讲成一个故事</span></div></div>
+          <div class="shop-grid"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="cap-foot"><h3>电商与营销</h3><p>商品详情、上新文案、退换货问答，一套模板覆盖多个场景。</p><button type="button" class="btn btn-primary btn-sm js-try" data-tpl="content-writer">创作同款</button></div>
+      </article>
+
+      <!-- 卡 3：3D 场景/游戏 -->
+      <article class="cap-card cap-3d">
+        <div class="cap-visual">
+          <div class="sky-sun"></div>
+          <div class="sky-silhouette s1"></div>
+          <div class="sky-silhouette s2"></div>
+          <div class="sky-silhouette s3"></div>
+          <div class="sky-grid"></div>
+          <div class="sky-label">3D 场景 / 游戏</div>
+        </div>
+        <div class="cap-foot"><h3>3D 场景与互动</h3><p>给需要探索、规划和沉浸体验的角色，配上清晰的步骤与边界。</p><button type="button" class="btn btn-primary btn-sm js-try" data-tpl="travel-planner">创作同款</button></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 4. 为什么信任 Atoms（Bento Grid） -->
+<section class="section trust" id="trust">
+  <div class="container">
+    <div class="section-head-row">
+      <div class="section-head" style="margin-bottom:0">
+        <span class="overline">TRUST · 信任背书</span>
+        <h2>为什么大家信任 Atoms？</h2>
+      </div>
+      <a class="btn btn-primary" href="#workshop">探索 Atoms</a>
+    </div>
+
+    <div class="bento">
+      <!-- A 卡：点阵地球 -->
+      <article class="bento-card bento-globe">
+        <svg class="globe" viewBox="0 0 220 220" aria-hidden="true" id="dotGlobe"></svg>
+        <div class="bento-globe-text">
+          <span class="bento-label">全球触达</span>
+          <strong class="big blue">169<sup>+</sup></strong>
+          <span class="bento-desc">使用 Atoms 的国家和地区</span>
+        </div>
+        <button type="button" class="btn btn-light btn-sm bento-float" id="globeBtn">探索 Atoms</button>
+      </article>
+
+      <!-- B 卡右上：视频课程 -->
+      <article class="bento-card bento-video">
+        <div class="video-cover">
+          <div class="video-figure"><i></i></div>
+          <span class="video-play">▶</span>
+        </div>
+        <div class="video-text">
+          <span class="bento-label">正在创建课程</span>
+          <h3>我如何用 Atoms AI 打造可变现的 app</h3>
+          <a href="#workshop" class="arrow-link">查看详情 ›</a>
+        </div>
+      </article>
+
+      <!-- B 卡右下：GitHub Star -->
+      <article class="bento-card bento-github">
+        <span class="gh-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="26" height="26"><path fill="#0A0B14" d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.13v3.16c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+        </span>
+        <strong class="big">16.8万</strong>
+        <h3>GitHub Star</h3>
+        <p class="bento-desc">我们团队开源项目累计获得的 GitHub Star</p>
+      </article>
+
+      <!-- C 卡右上：社区构建者 -->
+      <article class="bento-card bento-community">
+        <strong class="big"><em>1M</em><sup>+</sup></strong>
+        <h3>我们社区中的构建者</h3>
+        <p class="bento-desc">用 Atoms 让创意落地</p>
+        <div class="avatars" aria-label="社区成员">
+          <span style="background:linear-gradient(135deg,#ffb199,#ff0844)"></span>
+          <span style="background:linear-gradient(135deg,#a1c4fd,#c2e9fb)"></span>
+          <span style="background:linear-gradient(135deg,#fbc2eb,#a6c1ee)"></span>
+          <span style="background:linear-gradient(135deg,#84fab0,#8fd3f4)"></span>
+          <span style="background:linear-gradient(135deg,#f6d365,#fda085)"></span>
+          <span class="more">…</span>
+        </div>
+      </article>
+
+      <!-- C 卡右下：Star History -->
+      <article class="bento-card bento-chart">
+        <div class="chart-head"><h3>Star History</h3><span class="chart-total">48.2K</span></div>
+        <svg class="chart" viewBox="0 0 360 170" role="img" aria-label="Star History 折线图">
+          <g stroke="#E5E8F2" stroke-width="1">
+            <line x1="34" y1="20" x2="350" y2="20"/><line x1="34" y1="55" x2="350" y2="55"/>
+            <line x1="34" y1="90" x2="350" y2="90"/><line x1="34" y1="125" x2="350" y2="125"/><line x1="34" y1="150" x2="350" y2="150"/>
+          </g>
+          <g fill="#9AA3B2" font-size="9">
+            <text x="4" y="24">60K</text><text x="4" y="59">40K</text><text x="4" y="94">20K</text><text x="4" y="129">0</text>
+            <text x="40" y="164">2024</text><text x="150" y="164">2025</text><text x="270" y="164">2026</text>
+          </g>
+          <polyline fill="none" stroke="#FF6B2C" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"
+            points="40,140 80,128 120,116 160,76 200,64 240,40 280,26 320,24 345,22"/>
+          <polyline fill="none" stroke="#2F5BFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"
+            points="40,144 80,138 120,124 160,108 200,82 240,56 280,44 320,36 345,32"/>
+          <circle cx="345" cy="22" r="4" fill="#FF6B2C"/><circle cx="345" cy="32" r="4" fill="#2F5BFF"/>
+        </svg>
+        <div class="chart-legend"><span><i style="background:#FF6B2C"></i>社区 Star</span><span><i style="background:#2F5BFF"></i>模板使用</span></div>
+      </article>
+
+      <!-- D 卡右上：论文 -->
+      <article class="bento-card bento-papers">
+        <h3>约 30 篇论文</h3>
+        <ul class="paper-list">
+          <li><span class="p-icon">↗</span><span><b>AOrchestra</b><em>arXiv 2026</em></span></li>
+          <li><span class="p-icon">↗</span><span><b>MetaGPT</b><em>ICLR 2024 口头报告</em></span></li>
+          <li><span class="p-icon">↗</span><span><b>AFlow</b><em>ICLR 2025 口头报告</em></span></li>
+          <li><span class="p-icon">↗</span><span><b>基础智能体的进展与挑战</b><em>arXiv 2025</em></span></li>
+        </ul>
+      </article>
+
+      <!-- D 卡右下：Product Hunt #1 -->
+      <article class="bento-card bento-ph">
+        <span class="ph-icon" aria-hidden="true">P</span>
+        <strong class="big">#1</strong>
+        <span class="bento-desc">Product Hunt · 当日榜首</span>
+      </article>
+
+      <!-- 悬浮小卡 -->
+      <aside class="bento-promo">
+        <div class="promo-thumb" aria-hidden="true"></div>
+        <div>
+          <b>从模板开始</b>
+          <span>开始构建，解锁你的 26 美元启动基金</span>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 5. 产品能力橱窗 -->
+<section class="section showcase" id="showcase">
+  <div class="container">
+    <div class="section-head">
+      <span class="overline">SHOWCASE · 能力橱窗</span>
+      <h2>看看别人都在造什么</h2>
+      <p>每个方向都有现成模板可以一键带入，直接改提示词就能用。</p>
+    </div>
+
+    <div class="show-row">
+      <div class="show-head">
+        <span class="show-tag">CUSTOMER SERVICE · 客服售后</span>
+        <h3>把售后话术，变成一个会安抚情绪的客服</h3>
+        <p>查订单、追踪物流、解释政策，遇到投诉先共情再给方案。</p>
+        <button type="button" class="btn btn-primary btn-sm js-try" data-tpl="customer-service">在 Atoms 中试用</button>
+      </div>
+      <div class="show-strip" aria-label="客服售后模板卡片">
+        <article class="strip-card sc-1"><span class="sc-label">BESTSELLER</span><h4>电商客服 · 小满</h4><p>温和礼貌 · 4 步流程</p><button type="button" class="btn btn-light btn-sm js-try" data-tpl="customer-service">创作同款</button></article>
+        <article class="strip-card sc-2"><span class="sc-label">NEW</span><h4>投诉安抚专家</h4><p>先共情再给方案</p><button type="button" class="btn btn-light btn-sm js-try" data-tpl="customer-service">创作同款</button></article>
+        <article class="strip-card sc-3"><span class="sc-label">HOT</span><h4>物流追踪助手</h4><p>实时解释物流节点</p><button type="button" class="btn btn-light btn-sm js-try" data-tpl="customer-service">创作同款</button></article>
+        <article class="strip-card sc-4"><span class="sc-label">PRO</span><h4>退换货顾问</h4><p>政策核对 + 运费说明</p><button type="button" class="btn btn-light btn-sm js-try" data-tpl="customer-service">创作同款</button></article>
+      </div>
+    </div>
+
+    <div class="show-row">
+      <div class="show-head">
+        <span class="show-tag">STUDY · 学习辅导</span>
+        <h3>不直接给答案，只给下一步提示的教练</h3>
+        <p>苏格拉底式提问，先问学生想到哪一步，再逐步引导。</p>
+        <button type="button" class="btn btn-primary btn-sm js-try" data-tpl="study-coach">在 Atoms 中试用</button>
+      </div>
+      <div class="show-strip" aria-label="学习辅导模板卡片">
+        <article class="strip-card sc-5"><span class="sc-label">COACH</span><h4>学习教练 · 阿知</h4><p>耐心鼓励 · 分步提示</p><button type="button" class="btn btn-light btn-sm js-try" data-tpl="study-coach">创作同款</button></article>
+        <article class="strip-card sc-6"><span class="sc-label">PHYSICS</span><h4>物理解题引导</h4><p>先问卡点再提示</p><button type="button" class="btn btn-light btn-sm js-try" data-tpl="study-coach">创作同款</button></article>
+        <article class="strip-card sc-7"><span class="sc-label">REVIEW</span><h4>错题复盘助手</h4><p>每道题总结一个方法</p><button type="button" class="btn btn-light btn-sm js-try" data-tpl="study-coach">创作同款</button></article>
+        <article class="strip-card sc-8"><span class="sc-label">MATH</span><h4>数学思路教练</h4><p>肯定对的部分再指偏差</p><button type="button" class="btn btn-light btn-sm js-try" data-tpl="study-coach">创作同款</button></article>
+      </div>
+    </div>
+
+    <div class="show-row">
+      <div class="show-head">
+        <span class="show-tag">SCENARIO · 场景服务</span>
+        <h3>给出时间轴和预算的旅行规划师</h3>
+        <p>按天数、预算、同行人和偏好排行程，并拆分交通住宿餐饮门票。</p>
+        <button type="button" class="btn btn-primary btn-sm js-try" data-tpl="travel-planner">在 Atoms 中试用</button>
+      </div>
+      <div class="show-strip" aria-label="场景服务模板卡片">
+        <article class="strip-card sc-9"><span class="sc-label">PLANNER</span><h4>旅行规划师 · 小途</h4><p>热情专业 · 预算拆分</p><button type="button" class="btn btn-light btn-sm js-try" data-tpl="travel-planner">创作同款</button></article>
+        <article class="strip-card sc-10"><span class="sc-label">CITY</span><h4>城市漫步路线</h4><p>一天不超过 4 个点</p><button type="button" class="btn btn-light btn-sm js-try" data-tpl="travel-planner">创作同款</button></article>
+        <article class="strip-card sc-11"><span class="sc-label">FAMILY</span><h4>亲子出行规划</h4><p>跟着孩子的节奏走</p><button type="button" class="btn btn-light btn-sm js-try" data-tpl="travel-planner">创作同款</button></article>
+        <article class="strip-card sc-12"><span class="sc-label">CONTENT</span><h4>内容创作官 · 墨言</h4><p>标题三个备选 + 话题标签</p><button type="button" class="btn btn-light btn-sm js-try" data-tpl="content-writer">创作同款</button></article>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 6. 现成模板 -->
+<section class="section templates" id="templates">
+  <div class="container">
+    <div class="section-head">
+      <span class="overline">TEMPLATES · 现成模板</span>
+      <h2>挑一个最接近的，再改</h2>
+      <p>点「用这个模板搭建」，模板内容会带入工坊，你可以修改每一项后重新生成。</p>
+    </div>
+    <div class="template-grid" id="templateGrid">
+      <p class="loading-line">正在载入模板…</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 7. 我的草稿 -->
+<section class="section drafts" id="drafts">
+  <div class="container">
+    <div class="section-head">
+      <span class="overline">MY DRAFTS · 我的草稿</span>
+      <h2>保存下来，随时回来改</h2>
+      <p>你保存过的智能体配置都在这里，可以随时打开编辑或删除。</p>
+    </div>
+    <div class="drafts-wrap" id="draftsWrap">
+      <p class="loading-line">正在载入草稿…</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 页脚 -->
+<footer class="footer">
+  <div class="container">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="16" r="3.2" fill="#fff"/>
+          <ellipse cx="16" cy="16" rx="13" ry="5.6" fill="none" stroke="#2F5BFF" stroke-width="2"/>
+          <ellipse cx="16" cy="16" rx="13" ry="5.6" fill="none" stroke="#fff" stroke-width="2" transform="rotate(60 16 16)"/>
+          <ellipse cx="16" cy="16" rx="13" ry="5.6" fill="none" stroke="#FF4FA3" stroke-width="2" transform="rotate(120 16 16)"/>
+        </svg>
+        <span>Atoms</span>
+      </div>
+      <p class="footer-slogan">把想法变成可销售的产品</p>
+    </div>
+
+    <div class="footer-cols">
+      <div><h4>产品</h4><a href="#workshop">定价</a><a href="#workshop">AI Agents</a><a href="#workshop">模型</a><a href="#workshop">帮助中心</a></div>
+      <div><h4>资源</h4><a href="#templates">模板</a><a href="#showcase">发现</a><a href="#workshop">用例</a><a href="#showcase">博客</a><a href="#trust">GitHub</a></div>
+      <div><h4>公司</h4><a href="#top">关于我们</a><a href="#top">加入我们</a><a href="#top">隐私政策</a><a href="#top">服务条款</a></div>
+      <div><h4>社区</h4><a href="#trust">探索者计划</a><a href="#trust">X</a><a href="#trust">LinkedIn</a><a href="#trust">Discord</a></div>
+    </div>
+
+    <div class="footer-bottom">
+      <span>© 2026 Atoms Platforms</span>
+      <span class="footer-lang">简体中文 ▾</span>
+    </div>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="gen-progress" id="genProgress" hidden><div class="gp-bar"><i id="gpFill"></i></div><span id="gpText">正在拆解你的需求…</span></div>
+
+<script src="/app.js"></script>
+<script src="/adp-chat/adp-client.js"></script>
+<script src="/adp-chat/adp-chat-ui.js"></script>
+
+</body>
+</html>

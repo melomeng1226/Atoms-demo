@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Atoms · 与智能体对话</title>
+  <meta name="description" content="Atoms 生成的智能体对话页：在新标签页里与你的智能体进行多轮对话。">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body class="chatpage">
+
+<header class="chatnav">
+  <a class="logo" href="./index.html" aria-label="返回 Atoms 首页">
+    <svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true">
+      <circle cx="16" cy="16" r="3.2" fill="#0A0B14"/>
+      <ellipse cx="16" cy="16" rx="13" ry="5.6" fill="none" stroke="#2F5BFF" stroke-width="2"/>
+      <ellipse cx="16" cy="16" rx="13" ry="5.6" fill="none" stroke="#0A0B14" stroke-width="2" transform="rotate(60 16 16)"/>
+      <ellipse cx="16" cy="16" rx="13" ry="5.6" fill="none" stroke="#FF4FA3" stroke-width="2" transform="rotate(120 16 16)"/>
+    </svg>
+    <span>Atoms</span>
+  </a>
+  <div class="chatnav-title" id="navTitle">智能体对话</div>
+  <a class="btn btn-ghost btn-sm" href="./index.html">← 返回搭建工坊</a>
+</header>
+
+<main class="chatpage-main">
+  <section class="chatpage-card" id="agentCard">
+    <div class="chatpage-agent">
+      <span class="agent-tag" id="agentTag">通用助手</span>
+      <h1 id="agentName">智能体</h1>
+      <p class="agent-summary" id="agentSummary"></p>
+      <button type="button" class="btn btn-ghost btn-sm" id="toggleCfg">查看智能体配置</button>
+      <div class="chatpage-cfg" id="agentCfg" hidden>
+        <div><b>开场白</b><p id="cfgOpening"></p></div>
+        <div><b>工作流程</b><ol id="cfgSteps"></ol></div>
+        <div><b>核心能力</b><div class="pill-list" id="cfgSkills"></div></div>
+        <div><b>硬性约束</b><div class="pill-list warn" id="cfgRules"></div></div>
+        <div>系统提示词<pre class="sys-prompt" id="cfgPrompt"></pre></div>
+      </div>
+    </div>
+    <div class="chatpage-dialog">
+      <div id="chat"></div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="./adp-chat/adp-client.js"></script>
+<script src="./adp-chat/adp-chat-ui.js"></script>
+<script src="./chat.js"></script>
+</body>
+</html>

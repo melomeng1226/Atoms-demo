@@ -1,0 +1,16 @@
+# Node
+node_modules/
+npm-debug.log*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# 本地/平台产物
+.adp/
+.adp-sites/
+.env
+.env.*
+*.log
+.DS_Store
