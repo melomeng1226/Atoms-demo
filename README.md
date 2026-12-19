@@ -5,7 +5,7 @@ Atoms 智能体定制平台的 Web 项目：面向 C 端用户，选模板或输
 ## 项目结构
 
 ```text
-.
+web/                      # 站点全部代码
 ├── frontend/              # 站点前端（静态托管版：首页 + 新标签页对话页）
 │   ├── index.html         # 首页：Hero、搭建工坊、能力展示、Bento 信任区、模板、草稿
 │   ├── chat.html / chat.js# 新标签页对话页
@@ -23,7 +23,7 @@ Atoms 智能体定制平台的 Web 项目：面向 C 端用户，选模板或输
 ## 本地启动（Node.js 版前端）
 
 ```bash
-cd frontend-node
+cd web/frontend-node
 npm install
 npm start                  # http://127.0.0.1:3000
 ```
