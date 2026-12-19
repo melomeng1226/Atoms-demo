@@ -1,7 +1,10 @@
 // Package model 定义接口请求/响应与数据模型。
 package model
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // TemplateConfig 是 t_prompt.config 的结构化视图（JSONB）。
 // 字段与前端工坊的智能体配置一致。
@@ -75,6 +78,7 @@ type ChatRequest struct {
 	RequestID      string        `json:"requestId"`
 	ConversationID string        `json:"conversationId"`
 	Text           string        `json:"text"`
+	Prompt         string        `json:"prompt,omitempty"`     // 可选：智能体提示词，与用户输入统一后提交给 ADP
 	TemplateID     *int64        `json:"templateId,omitempty"` // 可选：绑定的模板（服务端注入上下文）
 	Contents       []ChatContent `json:"contents,omitempty"`   // 兼容：直接给 ADP Contents
 }
@@ -92,4 +96,44 @@ type WSEvent struct {
 	Error  string `json:"error,omitempty"`
 	// 透传的原始 ADP 事件（Type + 负载），便于前端做完整渲染
 	Raw map[string]any `json:"raw,omitempty"`
+}
+
+// Draft 对应 atoms_drafts 表（兼容旧前端草稿接口）。
+type Draft struct {
+	ID         int64           `json:"id"`
+	Title      string          `json:"title"`
+	Prompt     string          `json:"prompt"`
+	TemplateID string          `json:"template_id"`
+	Config     json.RawMessage `json:"config"`
+	CreatedAt  time.Time       `json:"created_at"`
+}
+
+// Conversation 对应 adp_chat_conversations 表。
+type Conversation struct {
+	ID          string
+	Owner       string
+	Title       string
+	ContextData json.RawMessage
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+// ChatRecord 对应 adp_chat_records 表。
+type ChatRecord struct {
+	ID             int64
+	ConversationID string
+	Owner          string
+	Role           string
+	Data           json.RawMessage
+	CreatedAt      time.Time
+}
+
+// ConversationView 兼容前端 HistoryList 使用的 ChatConversation 结构。
+type ConversationView struct {
+	Id            string `json:"Id"`
+	AccountId     string `json:"AccountId"`
+	Title         string `json:"Title"`
+	CreatedAt     int64  `json:"CreatedAt"`
+	LastActiveAt  int64  `json:"LastActiveAt"`
+	ApplicationId string `json:"ApplicationId"`
 }

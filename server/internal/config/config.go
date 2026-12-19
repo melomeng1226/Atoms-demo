@@ -16,15 +16,17 @@ type Config struct {
 	// 需按站点数据库的 HTTP 事务接口适配 store（见 internal/store）。
 	DatabaseURL string
 
-	// ADP 应用调用密钥（WS 对话建联用）
+	// ADP 应用调用密钥（HTTP SSE 对话鉴权用）
 	ADPAppKey string
 	// ADP 应用 ID（应用标识，仅用于日志/展示）
 	ADPAppID string
-	// ADP WebSocket 建联地址
+	// ADP 对话端 HTTP SSE 地址
+	ADPChatURL string
+	// ADP WebSocket 建联地址（保留配置，SSE 模式下不使用）
 	ADPWSURL string
-	// ADP 对话令牌签发接口（换一次性 WS token）
+	// ADP 对话令牌签发接口（保留配置，SSE 模式下不使用）
 	ADPTokenURL string
-	// 腾讯云 API 密钥（调用 ADP 接口签名用，可选）
+	// 腾讯云 API 密钥（可选：WS 模式调用 CreateWebSocketToken 用）
 	TCSecretID  string
 	TCSecretKey string
 	TCRegion    string
@@ -40,6 +42,7 @@ func FromEnv() Config {
 		DatabaseURL:    os.Getenv("DATABASE_URL"),
 		ADPAppKey:      os.Getenv("ADP_APP_KEY"),
 		ADPAppID:       os.Getenv("ADP_APP_ID"),
+		ADPChatURL:     envOr("ADP_CHAT_URL", "https://wss.lke.cloud.tencent.com/adp/v2/chat"),
 		ADPWSURL:       envOr("ADP_WS_URL", "wss://wss.lke.cloud.tencent.com/adp/v2/chat/conn/"),
 		ADPTokenURL:    envOr("ADP_TOKEN_URL", "https://wss.lke.cloud.tencent.com/adp/v2/chat/ws/token"),
 		TCSecretID:     os.Getenv("TC_SECRET_ID"),

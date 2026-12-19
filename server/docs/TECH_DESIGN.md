@@ -35,7 +35,7 @@ Atoms 是一个面向 C 端用户的**智能体定制平台**：用户选一个�
 │  internal/adp     ADP 令牌换取（TC3 签名 / Token 接口）              │
 │  internal/store   PostgreSQL（pgx v5）t_prompt 读写                 │
 └───────────┬─────────────────────────────────┬───────────────────────┘
-            │ pgx (5432)                      │ socket.io v4 over WSS
+            │ pgx (5432)                      │ HTTPS POST /adp/v2/chat（HTTP SSE）
             ▼                                 ▼
      PostgreSQL  t_prompt              ADP 应用（AI 智能体对话服务）
 ```
@@ -77,7 +77,7 @@ atoms-go-backend/
 ├── internal/api/api.go           REST：/api/templates CRUD + /health + CORS
 ├── internal/ws/handler.go        /ws/chat：前端 WS ↔ ADP socket.io WS
 ├── internal/ws/template.go       模板上下文文本拼装
-├── internal/adp/adp.go           CreateWebSocketToken（TC3-HMAC-SHA256）或 Token 接口
+├── internal/adp/adp.go           ADP 对话端 HTTP SSE 客户端（POST /adp/v2/chat，解析 SSE 事件）
 └── migrations/001_t_prompt.sql   t_prompt 表 + 4 条种子数据
 ```
 
@@ -179,10 +179,12 @@ CREATE INDEX IF NOT EXISTS idx_t_prompt_tag ON t_prompt (tag);
 **客户端 → 服务端**
 
 ```json
-{"type":"chat","requestId":"r1","conversationId":"","text":"我想做一个高中数学教练","templateId":2}
+{"type":"chat","requestId":"r1","conversationId":"","text":"帮我解这道题","prompt":"你是学习教练","templateId":2}
 {"type":"stop","requestId":"r1"}
 {"type":"ping"}
 ```
+
+说明：每轮对话都会把 `prompt`（或缓存的上一次 `prompt`）、`templateId` 对应模板上下文与用户输入 `text` 统一拼装为一条文本后提交给 ADP；`prompt` 与 `templateId` 未显式传入时沿用当前连接上一次的值。
 
 **服务端 → 客户端**
 
@@ -203,28 +205,33 @@ CREATE INDEX IF NOT EXISTS idx_t_prompt_tag ON t_prompt (tag);
 
 ---
 
-## 6. 对话链路与 ADP WebSocket 接入
+## 6. 对话链路与 ADP HTTP SSE 接入
 
-> 预留章节：以下第 6.1～6.2 为通用流程，**ADP 平台侧的 WebSocket 接入细节（端点/帧格式/Token 换取方式/错误码）与 ADP AI 接口能力（应用/Agent 管理、模型列表等）待平台文档补充后填入 `§6.3 待补充`。**
+依据腾讯云智能体开发平台《对话端接口文档（HTTP SSE）》（cloud.tencent.com/document/product/1759/129202）实现。
 
 ### 6.1 链路总览
 
 ```text
 浏览器 ——WS(JSON)——► Go /ws/chat
-                        │ 1. 校验 userId，单行一个进行中请求
-                        │ 2. 若带 templateId，查 t_prompt 并拼装上下文前缀
-                        │ 3. 调用 ADP CreateWebSocketToken（TC3 签名）换取一次性 token
-                        │ 4. 以 socket.io v4 over WebSocket 建联 ADP
-                        │    · 收到 "0{...}" → 发送 "40{\"token\":\"...\"}"
-                        │    · 握手完成后发送 "42[\"request\",{Type:\"request\",Request:{...}}]"
-                        │ 5. 解析 "42[\"<event>\",{...}]" → 转成前端事件
+                        │ 1. 校验 userId；同一连接同时仅允许一个进行中请求
+                        │ 2. 解析 prompt / templateId：查 t_prompt，拼装统一输入
+                        │ 3. POST https://wss.lke.cloud.tencent.com/adp/v2/chat
+                        │    Headers: Content-Type: application/json, Accept: text/event-stream
+                        │    Body: {AppKey, ConversationId, UserId, VisitorId, Contents, Incremental:true, Stream:"enable"}
+                        │ 4. 逐行解析 SSE（event/data），将事件转为前端 WS 事件
+                        │ 5. error / response.completed 结束本轮，取消 ctx 可中止上游请求
                         ▼
                  ADP 智能体应用（流式回复、会话留存）
 ```
 
-### 6.2 模板上下文注入
+- `AppKey` 只保存在服务端环境变量 `ADP_APP_KEY` 中，不下发浏览器。
+- `RequestId` 由服务端生成 36 位 UUID，满足文档 `^[a-zA-Z0-9_-]{32,64}$` 约束；`ConversationId` 为空时服务端生成同样格式的 UUID。
+- ADP 请求体同时携带 `UserId` 与兼容字段 `VisitorId`，值均为当前 WS 连接的 `userId`。
+- `Content-Type: application/json`，响应为 SSE；流结束标记 `data: [DONE]` 会被忽略，正常结束以 `response.completed` 为准。
 
-当 `chat` 消息带 `templateId` 且未显式给 `contents` 时，服务端将 `text` 改写为：
+### 6.2 统一输入：prompt/模板上下文 + 用户输入
+
+每轮收到 `chat` 消息后，服务端按以下规则构造提交给 ADP 的 `Contents[0].Text`：
 
 ```text
 [Atoms 工坊 · 智能体定制请求]
@@ -235,18 +242,49 @@ CREATE INDEX IF NOT EXISTS idx_t_prompt_tag ON t_prompt (tag);
 模板提示词：……
 角色：…… / 风格：…… / 工作流程：…… / 能力：…… / 约束：…… / 开场白：…… / 兜底策略：……
 
+【智能体 Prompt】          ← 仅当 chat 请求显式传入 prompt 且与模板提示词不同
+<prompt>
+
 【用户消息】
 <用户原文>
 ```
 
-与前端工坊的上下文格式保持一致，便于 ADP 应用识别「按模板给配置建议」。
+- 若仅传 `text`，`Contents` 为 `[{"Type":"text","Text":"<用户原文>"}]`。
+- 若传 `prompt` 未传 `templateId`，统一输入为 `【智能体 Prompt】` + `【用户消息】`。
+- 若同时传 `templateId` 与 `prompt`，两部分上下文都会保留；`prompt` 与模板 `prompt` 重复时自动去重。
+- 后续轮次未显式再传 `prompt` / `templateId` 时，沿用当前 WS 连接上一次的值，保证每轮都携带统一输入。
+- 兼容旧调用方直接传 `contents`：若同时存在 prompt/模板上下文，会前缀到第一个 `text` 内容项。
 
-### 6.3 待补充（平台接入章节）
+### 6.3 ADP 事件与映射
 
-- [ ] ADP WebSocket 建联：正式端点、鉴权头/帧、心跳与超时、断线重连策略、`CreateWebSocketToken` 的返回结构（含 `AppId` 等）
-- [ ] ADP 对话事件清单：`request_ack / response.created / message.added / content.added / text.delta / text.replace / tool_call / response.completed / error` 的字段定义与合并规则（参考 `merge.py` 已实现的规则）
-- [ ] ADP AI 接口能力：应用管理、Agent 配置、模型清单、会话历史查询/删除（`DescribeConversationList / DescribeConversationMessageList / DeleteConversation`）
-- [ ] 模型参数与配额：`deepseek-flash` 等模型名、流式开关、超时与限流
+| ADP SSE 事件 | 前端 WS 事件 |
+| --- | --- |
+| `request_ack` | `message`（raw 透传） |
+| `response.created` | `message`（raw），并记录 `RecordId` |
+| `response.processing`、`message.added/processing/done`、`content.added`、`quote_info.added`、`reference.added` | `message`（raw 透传） |
+| `text.delta` | `delta`（`delta = Text`，同时附 raw） |
+| `text.replace` | `message`（raw 透传；前端按 `MessageId + ContentIndex` 覆盖文本） |
+| `response.completed` | `message`（raw）+ `done(status=completed)` |
+| `error` | `message`（raw）+ `error(error=Error.Message)` |
+| 客户端 `stop` | 取消上游 HTTP SSE 请求上下文，下发 `done(status=stopped)` |
+
+### 6.4 待补充
+
+- [ ] 历史会话接口（ADP `DescribeConversationMessageList` 等）
+- [ ] 文件/图片内容（`image`/`file` Content）与文件上传
+- [ ] `text.replace` 的前端精确合并（按 `MessageId + ContentIndex`）
+
+### 6.5 旧前端兼容协议
+
+为兼容 `web/frontend` 与 `web/frontend-node` 现有调用，新增两套兼容路由（`frontend-node` 可直接 `BACKEND_ORIGIN=http://127.0.0.1:8080`）：
+
+- `internal/atoms`：`GET /api/atoms/templates`、`POST /api/atoms/generate`、`GET/DELETE /api/atoms/drafts*`，响应结构与旧 Python `functions/atoms` 一致（`templates` / `drafts` / `draft` / `deleted`，错误统一 `{detail}`）。
+- `internal/chatapi`：兼容 `/api/chat/*` 与 `/api/chat/agent/*` 两种前缀：
+  - `GET /config`、`GET /suggestions`、`GET /health`、`POST /ws/token`
+  - `POST /chat`（含 `/agent/chat`、`/chat/chat`）：SSE 直出 ADP 事件；首轮返回 `adp.conversation`；`agentName/systemPrompt/opening` 与用户输入统一后写入首个文本 Content，并按会话保存到 `context_data` 以便后续轮次继续携带
+  - `GET /conversations`、`GET /conversations/{id}/records`、`DELETE /conversations/{id}`：基于 `adp_chat_conversations` / `adp_chat_records` 表，按 `X-ADP-Visitor` 隔离
+  - 对话过程中同步合并 ADP 事件为 Record 并落库（对齐旧 `merge.py`）
+  - `POST /upload`、`GET /file` 暂未接对象存储，返回 501 `{detail}`
 
 ---
 
@@ -258,11 +296,12 @@ CREATE INDEX IF NOT EXISTS idx_t_prompt_tag ON t_prompt (tag);
 | --- | --- | --- | --- |
 | `ADDR` | 否 | `:8080` | 监听地址 |
 | `DATABASE_URL` | 是 | — | PostgreSQL DSN |
-| `ADP_APP_KEY` | 是（对话） | — | ADP 应用调用密钥（仅服务端持有） |
+| `ADP_APP_KEY` | 是（对话） | — | ADP 应用调用密钥（仅服务端持有，HTTP SSE 必需） |
 | `ADP_APP_ID` | 否 | — | 应用 ID，日志用 |
-| `ADP_WS_URL` | 否 | `wss://wss.lke.cloud.tencent.com/adp/v2/chat/conn/` | ADP WS 地址 |
-| `ADP_TOKEN_URL` | 否 | `https://wss.lke.cloud.tencent.com/adp/v2/chat/ws/token` | 无 TC 密钥时的 Token 接口 |
-| `TC_SECRET_ID / TC_SECRET_KEY / TC_REGION` | 否 | — / `ap-guangzhou` | 腾讯云 API 签名密钥（换取一次性 token） |
+| `ADP_CHAT_URL` | 否 | `https://wss.lke.cloud.tencent.com/adp/v2/chat` | ADP 对话端 HTTP SSE 地址 |
+| `ADP_WS_URL` | 否 | `wss://wss.lke.cloud.tencent.com/adp/v2/chat/conn/` | 保留配置（SSE 模式不使用） |
+| `ADP_TOKEN_URL` | 否 | `https://wss.lke.cloud.tencent.com/adp/v2/chat/ws/token` | 保留配置（SSE 模式不使用） |
+| `TC_SECRET_ID / TC_SECRET_KEY / TC_REGION` | 否 | — / `ap-guangzhou` | 保留配置（仅 WS 模式使用） |
 | `ALLOWED_ORIGINS` | 否 | `*` | CORS 允许来源（逗号分隔） |
 
 本地运行：
@@ -312,7 +351,7 @@ docker run -p 8080:8080 --env-file .env atoms-go
 - 当前 WS 代理为「一请求一上游连接」；若 ADP 支持多轮复用连接，可改为会话级长连接并缓存 token。
 - 悬浮助手（/api/chat）仍由站点原有云函数承载，未迁移到 Go 后端；可在后续统一到 Go。
 - 登录拦截已下线（按需求），本服务不提供用户体系；如需，可在 `userId` 基础上引入 token 鉴权中间件。
-- ADP 平台接入细节见 §6.3（待补充）。
+- ADP 平台接入细节见 §6 与 §6.4（待补充）。
 
 ---
 

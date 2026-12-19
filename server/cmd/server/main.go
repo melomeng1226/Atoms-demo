@@ -15,6 +15,8 @@ import (
 
 	"github.com/melomeng1226/atoms-go-backend/internal/adp"
 	"github.com/melomeng1226/atoms-go-backend/internal/api"
+	"github.com/melomeng1226/atoms-go-backend/internal/atoms"
+	"github.com/melomeng1226/atoms-go-backend/internal/chatapi"
 	"github.com/melomeng1226/atoms-go-backend/internal/config"
 	"github.com/melomeng1226/atoms-go-backend/internal/store"
 	"github.com/melomeng1226/atoms-go-backend/internal/ws"
@@ -22,7 +24,7 @@ import (
 
 func main() {
 	cfg := config.FromEnv()
-	log.Printf("[atoms-go] listen=%s adp_app_id=%s adp_ws=%s", cfg.Addr, cfg.ADPAppID, cfg.ADPWSURL)
+	log.Printf("[atoms-go] listen=%s adp_app_id=%s adp_chat=%s", cfg.Addr, cfg.ADPAppID, cfg.ADPChatURL)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	st, err := store.New(ctx, cfg.DatabaseURL)
@@ -34,10 +36,14 @@ func main() {
 
 	apiSrv := api.New(st)
 	adpClient := adp.New(cfg.ADPAppKey, cfg.ADPTokenURL, cfg.TCSecretID, cfg.TCSecretKey, cfg.TCRegion)
+	adpClient.ChatURL = cfg.ADPChatURL
 	wsHandler := ws.NewHandler(st, adpClient, cfg.ADPWSURL)
 
 	mux := http.NewServeMux()
 	mux.Handle("/", apiSrv.Handler())
+	// 兼容旧前端协议：/api/atoms/*（模板/生成/草稿）与 /api/chat/*（含 /api/chat/agent/* SSE）
+	mux.Handle("/api/atoms/", atoms.NewHandler(st))
+	mux.Handle("/api/chat/", chatapi.NewHandler(st, adpClient))
 	mux.Handle("/ws/chat", wsHandler)
 
 	srv := &http.Server{

@@ -1,14 +1,16 @@
 // Package adp 负责 ADP WebSocket 对话的准入与建联：
-//   1. 换取一次性 WebSocket token（ADP 云 API CreateWebSocketToken 或自建 token 服务）
-//   2. 校验会话归属（Optional：通过 ADP 会话列表查询）
+//  1. 换取一次性 WebSocket token（ADP 云 API CreateWebSocketToken 或自建 token 服务）
+//  2. 校验会话归属（Optional：通过 ADP 会话列表查询）
 //
 // 设计说明：ADP 应用调用密钥（ADP_APP_KEY）只保存在服务端，不下发给浏览器。
 package adp
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -22,11 +24,16 @@ import (
 	"time"
 )
 
+// DefaultChatURL ADP 对话端 HTTP SSE 接口地址。
+const DefaultChatURL = "https://wss.lke.cloud.tencent.com/adp/v2/chat"
+
 // Client 调用 ADP 相关接口。
 type Client struct {
-	HTTP *http.Client
+	HTTP       *http.Client
+	StreamHTTP *http.Client // 用于 SSE 长连接，不设置总超时
 
 	AppKey      string
+	ChatURL     string // ADP 对话端 HTTP SSE 地址
 	TokenURL    string // 自建 /ai/ws/token（或 ADP 暴露的 token 接口）
 	TCSecretID  string
 	TCSecretKey string
@@ -40,12 +47,156 @@ var ErrUnauthorized = errors.New("adp: unauthorized")
 func New(appKey, tokenURL, secretID, secretKey, region string) *Client {
 	return &Client{
 		HTTP:        &http.Client{Timeout: 20 * time.Second},
+		StreamHTTP:  &http.Client{},
 		AppKey:      appKey,
+		ChatURL:     DefaultChatURL,
 		TokenURL:    tokenURL,
 		TCSecretID:  secretID,
 		TCSecretKey: secretKey,
 		TCRegion:    region,
 	}
+}
+
+// ChatContent 是 ADP chat 请求 Contents 中的内容项。
+// 使用 map 保留原始字段，便于透传 file / widget_action / questionnaire 等 Content。
+type ChatContent map[string]any
+
+// TextChatContent 构造文本类型的 Content。
+func TextChatContent(text string) ChatContent {
+	return ChatContent{"Type": "text", "Text": text}
+}
+
+// ChatRequest ADP 对话端 HTTP SSE 请求体（字段名与大小写按官方文档）。
+type ChatRequest struct {
+	RequestID         string        `json:"RequestId,omitempty"`
+	ConversationID    string        `json:"ConversationId"`
+	AppKey            string        `json:"AppKey"`
+	UserID            string        `json:"UserId,omitempty"`
+	UserName          string        `json:"UserName,omitempty"`
+	VisitorID         string        `json:"VisitorId,omitempty"`
+	Contents          []ChatContent `json:"Contents"`
+	StreamingThrottle int           `json:"StreamingThrottle,omitempty"`
+	SystemRole        string        `json:"SystemRole,omitempty"`
+	Incremental       bool          `json:"Incremental"`
+	Stream            string        `json:"Stream,omitempty"`
+}
+
+// ChatSSE 调用 ADP 对话端 HTTP SSE 接口，逐个回调 SSE 事件。
+// 请求体中的 AppKey、RequestId、Stream 会由客户端自动补齐。
+func (c *Client) ChatSSE(ctx context.Context, req ChatRequest, onEvent func(ev map[string]any) error) error {
+	if strings.TrimSpace(c.AppKey) == "" {
+		return errors.New("adp: app key not configured")
+	}
+	if strings.TrimSpace(req.ConversationID) == "" {
+		return errors.New("adp: conversation id is required")
+	}
+	if len(req.Contents) == 0 {
+		return errors.New("adp: contents is required")
+	}
+	req.AppKey = c.AppKey
+	if strings.TrimSpace(req.RequestID) == "" {
+		req.RequestID = randomRequestID()
+	}
+	if strings.TrimSpace(req.Stream) == "" {
+		req.Stream = "enable"
+	}
+
+	body, err := json.Marshal(req)
+	if err != nil {
+		return fmt.Errorf("encode chat request: %w", err)
+	}
+	chatURL := strings.TrimSpace(c.ChatURL)
+	if chatURL == "" {
+		chatURL = DefaultChatURL
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, chatURL, bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("Accept", "text/event-stream")
+
+	client := c.StreamHTTP
+	if client == nil {
+		client = &http.Client{}
+	}
+	res, err := client.Do(httpReq)
+	if err != nil {
+		return fmt.Errorf("adp chat request: %w", err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		raw, _ := io.ReadAll(io.LimitReader(res.Body, 1<<16))
+		return fmt.Errorf("adp chat HTTP %d: %s", res.StatusCode, trunc(strings.TrimSpace(string(raw)), 300))
+	}
+
+	scanner := bufio.NewScanner(res.Body)
+	scanner.Buffer(make([]byte, 0, 64*1024), 8*1024*1024)
+	var dataLines []string
+	eventName := ""
+
+	flush := func() error {
+		if len(dataLines) == 0 {
+			eventName = ""
+			return nil
+		}
+		payload := strings.Join(dataLines, "\n")
+		name := eventName
+		dataLines = dataLines[:0]
+		eventName = ""
+		if strings.TrimSpace(payload) == "[DONE]" {
+			return nil
+		}
+		var ev map[string]any
+		if err := json.Unmarshal([]byte(payload), &ev); err != nil {
+			return nil
+		}
+		if ev == nil {
+			ev = map[string]any{}
+		}
+		if _, ok := ev["Type"]; !ok && name != "" {
+			ev["Type"] = name
+		}
+		return onEvent(ev)
+	}
+
+	for scanner.Scan() {
+		line := strings.TrimSuffix(scanner.Text(), "\r")
+		switch {
+		case line == "":
+			if err := flush(); err != nil {
+				return err
+			}
+		case strings.HasPrefix(line, ":"):
+			// SSE 注释/心跳
+		case strings.HasPrefix(line, "event:"):
+			eventName = strings.TrimSpace(strings.TrimPrefix(line, "event:"))
+		case strings.HasPrefix(line, "data:"):
+			v := strings.TrimPrefix(line, "data:")
+			if strings.HasPrefix(v, " ") {
+				v = v[1:]
+			}
+			dataLines = append(dataLines, v)
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		return fmt.Errorf("read adp sse: %w", err)
+	}
+	if err := flush(); err != nil {
+		return err
+	}
+	return nil
+}
+
+func randomRequestID() string {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		n := time.Now().UnixNano()
+		for i := range b {
+			b[i] = byte(n >> uint((i%8)*8))
+		}
+	}
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }
 
 // TokenRequest 换取一次性 WS 令牌的请求体。

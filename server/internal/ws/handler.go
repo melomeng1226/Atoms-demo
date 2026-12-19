@@ -16,11 +16,12 @@
 //	  {"type":"pong"}
 //
 // 服务端 → ADP（socket.io v4 over WebSocket）：
-//	  握手：收到 "0{...}" → 发送 "40{\"token\":\"<一次性token>\"}"
-//	  发送：收到 "40..." → 发送 "42[\"request\",{\"Type\":\"request\",\"Request\":{RequestId,ConversationId,VisitorId,Contents,Incremental:true}}]"
-//	  收消息："42[\"<eventName>\",{...event}]" → 解析 event.Type（request_ack / response.created / text.delta / ... / response.completed）
-//	  停止："42[\"stop_generation\",{\"Type\":\"stop_generation\",\"StopGeneration\":{\"RecordId\":\"...\"}}]"
-//	  心跳："2" → 回复 "3"
+//
+//	握手：收到 "0{...}" → 发送 "40{\"token\":\"<一次性token>\"}"
+//	发送：收到 "40..." → 发送 "42[\"request\",{\"Type\":\"request\",\"Request\":{RequestId,ConversationId,VisitorId,Contents,Incremental:true}}]"
+//	收消息："42[\"<eventName>\",{...event}]" → 解析 event.Type（request_ack / response.created / text.delta / ... / response.completed）
+//	停止："42[\"stop_generation\",{\"Type\":\"stop_generation\",\"StopGeneration\":{\"RecordId\":\"...\"}}]"
+//	心跳："2" → 回复 "3"
 package ws
 
 import (
@@ -96,6 +97,11 @@ type client struct {
 	h      *Handler
 	userID string
 
+	// 连接级缓存：后续轮次未显式传 prompt/templateId 时沿用上一次选择
+	lastPrompt   string
+	lastTemplate int64
+	hasLastTpl   bool
+
 	writeMu   sync.Mutex
 	streamMu  sync.Mutex
 	streaming bool
@@ -142,26 +148,20 @@ func (c *client) sendEvent(ev model.WSEvent) {
 	}
 }
 
-// startChat 一轮对话：取 token → 建 ADP WS → 发请求 → 转发事件。
+// errStopStream 表示流已正常结束或已下发错误，无需再补发结束事件。
+var errStopStream = errors.New("stop stream")
+
+// startChat 一轮对话：拼装统一输入（prompt/模板 + 用户输入）→ 调用 ADP HTTP SSE → 转发事件。
 func (c *client) startChat(req model.ChatRequest) {
 	reqID := req.RequestID
 	if reqID == "" {
 		reqID = fmt.Sprintf("r-%d", time.Now().UnixNano())
 	}
 
-	// 1) 模板上下文：若指定 templateId，则把模板提示词前缀到用户消息
-	text := strings.TrimSpace(req.Text)
-	contents := req.Contents
-	if len(contents) == 0 && text != "" {
-		if req.TemplateID != nil && c.h.Store != nil {
-			if tpl, err := c.h.Store.GetTemplate(context.Background(), *req.TemplateID); err == nil {
-				text = buildTemplateContext(tpl) + "\n\n【用户消息】\n" + text
-			}
-		}
-		contents = []model.ChatContent{{Type: "text", Text: text}}
-	}
-	if len(contents) == 0 {
-		c.sendEvent(model.WSEvent{Type: "error", RequestID: reqID, Error: "消息内容为空"})
+	// 1) 统一输入：prompt/模板信息 + 用户输入
+	contents, convID, err := c.prepareChatInput(req)
+	if err != nil {
+		c.sendEvent(model.WSEvent{Type: "error", RequestID: reqID, Error: err.Error()})
 		return
 	}
 
@@ -188,153 +188,138 @@ func (c *client) startChat(req model.ChatRequest) {
 		return
 	}
 
-	// 3) 换取一次性 token
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	token, err := c.h.ADP.CreateWebSocketToken(ctx, c.userID)
-	cancel()
-	if err != nil {
-		finish()
-		msg := "获取对话令牌失败，请稍后重试"
-		if errors.Is(err, adp.ErrUnauthorized) {
-			msg = "对话服务鉴权失败，请检查服务端 ADP 配置"
-		}
-		log.Printf("[ws] token error: %v", err)
-		c.sendEvent(model.WSEvent{Type: "error", RequestID: reqID, Error: msg})
-		return
+	if strings.TrimSpace(req.ConversationID) == "" {
+		c.sendEvent(model.WSEvent{Type: "conversation", RequestID: reqID, ConversationID: convID})
 	}
 
-	// 4) 连接 ADP WS
-	wsURL, err := adp.WSURLWithParams(c.h.ADPWSURL, "zh-CN")
-	if err != nil {
-		finish()
-		c.sendEvent(model.WSEvent{Type: "error", RequestID: reqID, Error: "对话服务地址无效"})
-		return
-	}
-	upCtx, upCancel := context.WithTimeout(context.Background(), 15*time.Second)
-	upConn, _, err := websocket.DefaultDialer.DialContext(upCtx, wsURL, http.Header{})
-	upCancel()
-	if err != nil {
-		finish()
-		log.Printf("[ws] dial adp: %v", err)
-		c.sendEvent(model.WSEvent{Type: "error", RequestID: reqID, Error: "连接对话服务失败，请重试"})
-		return
-	}
-
-	connID := req.ConversationID
-	if connID == "" {
-		connID = randomID()
-		c.sendEvent(model.WSEvent{Type: "conversation", RequestID: reqID, ConversationID: connID})
-	}
-
-	var stopOnce sync.Once
-	stop := func() {
-		stopOnce.Do(func() {
-			c.streamMu.Lock()
-			recID := c.recordID
-			c.streamMu.Unlock()
-			if recID != "" {
-				_ = upConn.WriteMessage(websocket.TextMessage, []byte("42"+mustJSON([]any{"stop_generation", map[string]any{
-					"Type": "stop_generation", "StopGeneration": map[string]any{"RecordId": recID},
-				}})))
-				time.Sleep(150 * time.Millisecond)
-			}
-			_ = upConn.Close()
-		})
-	}
+	ctx, cancel := context.WithCancel(context.Background())
 	c.streamMu.Lock()
-	c.stopFn = stop
+	c.stopFn = cancel
 	c.streamMu.Unlock()
 
-	// 5) 读循环（独立 goroutine）
-	go func() {
-		defer finish()
-		defer upConn.Close()
-		upConn.SetReadLimit(8 << 20)
+	go c.runADPChat(ctx, cancel, reqID, convID, contents, finish)
+}
 
-		handshakeSent := false
-		requestSent := false
+// prepareChatInput 把 prompt/模板上下文与用户输入统一后，构造 ADP Contents。
+func (c *client) prepareChatInput(req model.ChatRequest) ([]adp.ChatContent, string, error) {
+	convID := strings.TrimSpace(req.ConversationID)
+	if convID == "" {
+		convID = randomID()
+	}
 
-		sendRequest := func() {
-			if requestSent {
-				return
-			}
-			requestSent = true
-			reqObj := map[string]any{
-				"Type": "request",
-				"Request": map[string]any{
-					"RequestId":      reqID,
-					"ConversationId": connID,
-					"VisitorId":      "u_" + c.userID,
-					"Contents":       contents,
-					"Incremental":    true,
-				},
-			}
-			_ = upConn.WriteMessage(websocket.TextMessage, []byte("42"+mustJSON([]any{"request", reqObj})))
+	prompt := strings.TrimSpace(req.Prompt)
+	if prompt != "" {
+		c.lastPrompt = prompt
+	} else {
+		prompt = c.lastPrompt
+	}
+
+	templateID := req.TemplateID
+	if templateID == nil && c.hasLastTpl {
+		id := c.lastTemplate
+		templateID = &id
+	}
+	if templateID != nil {
+		c.lastTemplate = *templateID
+		c.hasLastTpl = true
+	}
+
+	var tpl *model.PromptTemplate
+	if templateID != nil && c.h.Store != nil {
+		t, err := c.h.Store.GetTemplate(context.Background(), *templateID)
+		if err != nil {
+			log.Printf("[ws] load template %d: %v", *templateID, err)
+		} else {
+			tpl = &t
 		}
+	}
+	promptCtx := buildPromptContext(tpl, prompt)
 
-		for {
-			_, data, err := upConn.ReadMessage()
-			if err != nil {
-				if !requestSent {
-					c.sendEvent(model.WSEvent{Type: "error", RequestID: reqID, Error: "连接对话服务失败，请重试"})
-				} else {
-					c.sendEvent(model.WSEvent{Type: "done", RequestID: reqID, ConversationID: connID, Status: "disconnected"})
+	contents := make([]adp.ChatContent, 0, len(req.Contents)+1)
+	if len(req.Contents) > 0 {
+		for _, item := range req.Contents {
+			contents = append(contents, adp.ChatContent{"Type": item.Type, "Text": item.Text})
+		}
+		if promptCtx != "" {
+			merged := false
+			for i := range contents {
+				if t, _ := contents[i]["Type"].(string); t == "text" {
+					oldText, _ := contents[i]["Text"].(string)
+					contents[i]["Text"] = promptCtx + "\n\n【用户消息】\n" + oldText
+					merged = true
+					break
 				}
-				return
 			}
-			msg := string(data)
-			switch {
-			case msg == "2":
-				_ = upConn.WriteMessage(websocket.TextMessage, []byte("3"))
-			case strings.HasPrefix(msg, "0"):
-				// engine.io open：发送 socket.io connect 并带上一次性 token
-				_ = upConn.WriteMessage(websocket.TextMessage, []byte("40"+mustJSON(map[string]any{"token": token})))
-				handshakeSent = true
-			case strings.HasPrefix(msg, "40"):
-				if !handshakeSent {
-					_ = upConn.WriteMessage(websocket.TextMessage, []byte("40"+mustJSON(map[string]any{"token": token})))
-					handshakeSent = true
-				}
-				sendRequest()
-			case strings.HasPrefix(msg, "44"):
-				c.sendEvent(model.WSEvent{Type: "error", RequestID: reqID, Error: "对话鉴权失败，请刷新后重试"})
-				return
-			case strings.HasPrefix(msg, "42"):
-				payload := msg[2:]
-				var pair []json.RawMessage
-				if err := json.Unmarshal([]byte(payload), &pair); err != nil || len(pair) < 1 {
-					continue
-				}
-				var evName string
-				_ = json.Unmarshal(pair[0], &evName)
-				var ev map[string]any
-				if len(pair) > 1 {
-					_ = json.Unmarshal(pair[1], &ev)
-				}
-				if ev == nil {
-					ev = map[string]any{}
-				}
-				if _, ok := ev["Type"]; !ok {
-					ev["Type"] = evName
-				}
-				c.handleUpstreamEvent(reqID, connID, ev)
-				if ev["Type"] == "response.completed" {
-					c.sendEvent(model.WSEvent{Type: "done", RequestID: reqID, ConversationID: connID, Status: "completed"})
-					return
-				}
-				if ev["Type"] == "error" {
-					msg := "回复失败"
-					if e, ok := ev["Error"].(map[string]any); ok {
-						if m, ok := e["Message"].(string); ok && m != "" {
-							msg = m
-						}
-					}
-					c.sendEvent(model.WSEvent{Type: "error", RequestID: reqID, ConversationID: connID, Error: msg})
-					return
-				}
+			if !merged {
+				contents = append([]adp.ChatContent{adp.TextChatContent(promptCtx)}, contents...)
 			}
 		}
-	}()
+	} else {
+		text := strings.TrimSpace(req.Text)
+		if text == "" {
+			return nil, convID, errors.New("消息内容为空")
+		}
+		contents = append(contents, adp.TextChatContent(buildUnifiedInput(tpl, req.Prompt, text)))
+	}
+	if len(contents) == 0 {
+		return nil, convID, errors.New("消息内容为空")
+	}
+	return contents, convID, nil
+}
+
+// runADPChat 调用 ADP HTTP SSE 接口并把事件转换为前端 WS 事件。
+func (c *client) runADPChat(ctx context.Context, cancel context.CancelFunc, reqID, convID string, contents []adp.ChatContent, finish func()) {
+	defer finish()
+	defer cancel()
+
+	adpReq := adp.ChatRequest{
+		ConversationID: convID,
+		UserID:         c.userID,
+		VisitorID:      c.userID,
+		Contents:       contents,
+		Incremental:    true,
+		Stream:         "enable",
+	}
+
+	err := c.h.ADP.ChatSSE(ctx, adpReq, func(ev map[string]any) error {
+		evType, _ := ev["Type"].(string)
+		if evType == "response.created" {
+			if resp, ok := ev["Response"].(map[string]any); ok {
+				if rid, _ := resp["RecordId"].(string); rid != "" {
+					c.streamMu.Lock()
+					c.recordID = rid
+					c.streamMu.Unlock()
+				}
+			}
+		}
+		c.handleUpstreamEvent(reqID, convID, ev)
+		switch evType {
+		case "response.completed":
+			c.sendEvent(model.WSEvent{Type: "done", RequestID: reqID, ConversationID: convID, Status: "completed"})
+			return errStopStream
+		case "error":
+			msg := "回复失败"
+			if e, ok := ev["Error"].(map[string]any); ok {
+				if m, ok := e["Message"].(string); ok && m != "" {
+					msg = m
+				}
+			}
+			c.sendEvent(model.WSEvent{Type: "error", RequestID: reqID, ConversationID: convID, Error: msg})
+			return errStopStream
+		}
+		return nil
+	})
+	if errors.Is(err, errStopStream) {
+		return
+	}
+	if ctx.Err() != nil {
+		c.sendEvent(model.WSEvent{Type: "done", RequestID: reqID, ConversationID: convID, Status: "stopped"})
+		return
+	}
+	if err != nil {
+		log.Printf("[ws] adp chat error: %v", err)
+		c.sendEvent(model.WSEvent{Type: "error", RequestID: reqID, ConversationID: convID, Error: "连接对话服务失败，请重试"})
+	}
 }
 
 func (c *client) handleUpstreamEvent(reqID, connID string, ev map[string]any) {
@@ -369,11 +354,6 @@ func (c *client) handleUpstreamEvent(reqID, connID string, ev map[string]any) {
 	default:
 		c.sendEvent(model.WSEvent{Type: "message", RequestID: reqID, ConversationID: connID, Raw: ev})
 	}
-}
-
-func mustJSON(v any) string {
-	b, _ := json.Marshal(v)
-	return string(b)
 }
 
 func randomID() string {

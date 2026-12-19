@@ -39,3 +39,31 @@ func buildTemplateContext(t model.PromptTemplate) string {
 	}
 	return b.String()
 }
+
+// buildPromptContext 拼装模板上下文与显式 prompt（两者可同时存在，重复内容只保留一份）。
+func buildPromptContext(tpl *model.PromptTemplate, prompt string) string {
+	parts := make([]string, 0, 2)
+	explicit := strings.TrimSpace(prompt)
+	if tpl != nil {
+		parts = append(parts, strings.TrimSpace(buildTemplateContext(*tpl)))
+		if explicit != "" && explicit != strings.TrimSpace(tpl.Prompt) {
+			parts = append(parts, "【智能体 Prompt】\n"+explicit)
+		}
+	} else if explicit != "" {
+		parts = append(parts, "【智能体 Prompt】\n"+explicit)
+	}
+	return strings.Join(parts, "\n\n")
+}
+
+// buildUnifiedInput 把 prompt/模板信息与用户输入统一拼装成提交给 ADP chat 的输入文本。
+func buildUnifiedInput(tpl *model.PromptTemplate, prompt, userText string) string {
+	ctx := buildPromptContext(tpl, prompt)
+	user := strings.TrimSpace(userText)
+	if ctx == "" {
+		return user
+	}
+	if user == "" {
+		return ctx
+	}
+	return ctx + "\n\n【用户消息】\n" + user
+}
