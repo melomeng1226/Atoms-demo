@@ -1,7 +1,7 @@
 # Atoms 智能体定制平台 · 系统技术方案
 
 > 版本：v1.0（2026-12-19）
-> 范围：前端（静态站 + Node.js 版）、后端（Go 服务：模板 CRUD + WS 对话代理）、数据库（PostgreSQL `t_prompt`）、ADP 应用对话接入。
+> 范围：前端（静态站 + Node.js 版）、后端（Go 服务：模板 CRUD + WS 对话代理）、数据库（PostgreSQL `t_prompt`）、ADP 应用对话接入。  
 > 说明：ADP WebSocket 建联细节与 ADP 平台 AI 接口能力在本文档中作为“预留章节”，具体协议参数以平台最新接入文档为准。
 
 ---
